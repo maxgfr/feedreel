@@ -20,6 +20,12 @@ const logger = createLogger('music');
 /** Audio extensions recognized for background tracks. */
 const AUDIO_EXT = new Set(['.mp3', '.wav', '.m4a', '.ogg', '.flac', '.aac', '.opus']);
 
+/** Whether a track can be used: an interrupted download can leave an empty file. */
+function isUsable(file: string): boolean {
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  return stat !== undefined && stat.isFile() && stat.size > 0;
+}
+
 /**
  * Picks a track from the directory, DETERMINISTICALLY based on `seed` (e.g. the
  * date): variety from one day to the next, yet reproducible.
@@ -30,7 +36,7 @@ export function pickTrack(dir: string, seed: string): string | null {
   try {
     files = fs
       .readdirSync(dir)
-      .filter((f) => AUDIO_EXT.has(path.extname(f).toLowerCase()))
+      .filter((f) => AUDIO_EXT.has(path.extname(f).toLowerCase()) && isUsable(path.join(dir, f)))
       .sort();
   } catch {
     return null;
@@ -109,8 +115,8 @@ export async function assembleMusicVideo(args: {
 
   // Background track: configured fixed track if present, otherwise pick from the dir.
   const fixed = cfg.music.track;
-  if (fixed && !fs.existsSync(fixed)) logger.warn(`track not found: ${fixed}. Another one is used.`);
-  const track = fixed && fs.existsSync(fixed) ? fixed : pickTrack(cfg.music.dir, date);
+  if (fixed && !isUsable(fixed)) logger.warn(`track not found or empty: ${fixed}. Another one is used.`);
+  const track = fixed && isUsable(fixed) ? fixed : pickTrack(cfg.music.dir, date);
   let audioFile = '';
   if (track) {
     audioFile = path.join(workDir, 'music.wav');
