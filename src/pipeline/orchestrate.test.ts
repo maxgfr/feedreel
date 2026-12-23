@@ -171,6 +171,18 @@ describe('render', () => {
     await expect(render({ date: DATE })).rejects.toThrow(/2026-06-05/);
   });
 
+  it('refuses a script without news, and keeps the prepared items for the next one', async () => {
+    publish('a');
+    await prepare({ date: DATE });
+    writeScript([]);
+    const script = JSON.parse(read('cache', 'scripts', `${DATE}.json`)) as object;
+    const segments = [{ type: 'intro', hook: 'Today' }];
+    fs.writeFileSync(file('cache', 'scripts', `${DATE}.json`), JSON.stringify({ ...script, title: 'T', segments }));
+    await expect(render({ date: DATE })).rejects.toThrow(/no news/);
+    await prepare({ date: DATE });
+    expect(prepared()).toEqual(['a']);
+  });
+
   it('gives the video even when the list of seen items cannot be written', async () => {
     writeScript(['a']);
     fs.mkdirSync(file('folder.db'));

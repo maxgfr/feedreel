@@ -42,6 +42,23 @@ describe('parseScriptJson', () => {
     expect(() => parseScriptJson(bad)).toThrow();
   });
 
+  it.each([
+    [[]],
+    [[{ type: 'intro', hook: 'The big stories today.' }]],
+    [[{ type: 'item', headline: ' ', url: 'https://bbc.co.uk/a' }]],
+    [[{ type: 'item', home: 'USA' }]],
+  ])('rejects a script without news: %j', (segments) => {
+    expect(() => parseScriptJson(JSON.stringify({ ...validScript, segments }))).toThrow(/no news/);
+  });
+
+  it.each([{ headline: 'Breaking' }, { body: 'A decision.' }, { home: 'USA', away: 'Germany' }])(
+    'accepts the news %j',
+    (news) => {
+      const segments = [{ type: 'item', ...news }];
+      expect(parseScriptJson(JSON.stringify({ ...validScript, segments })).segments).toEqual(segments);
+    },
+  );
+
   it('rejects an unknown segment type', () => {
     const bad = JSON.stringify({
       ...validScript,

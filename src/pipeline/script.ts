@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import { z } from 'zod';
-import type { VideoScriptInput } from '../types';
+import type { ScriptSegmentInput, VideoScriptInput } from '../types';
 import { domainOf } from '../util';
 
 /**
@@ -30,6 +30,15 @@ const ScriptSegmentSchema = z.object({
   competition: z.string().optional(),
 });
 
+/** Whether the video shows news for this segment: a headline, a text or a match. */
+function showsNews(segment: ScriptSegmentInput): boolean {
+  const written = (text?: string) => text !== undefined && text.trim() !== '';
+  return (
+    segment.type === 'item' &&
+    (written(segment.headline) || written(segment.body) || (written(segment.home) && written(segment.away)))
+  );
+}
+
 /** Zod schema for the video script written by the skill. */
 export const VideoScriptSchema: z.ZodType<VideoScriptInput> = z.object({
   date: z.string().min(1),
@@ -37,7 +46,10 @@ export const VideoScriptSchema: z.ZodType<VideoScriptInput> = z.object({
   description: z.string(),
   hashtags: z.array(z.string()),
   commentPrompt: z.string().optional(),
-  segments: z.array(ScriptSegmentSchema).min(1),
+  // Such a video would use up the prepared items without showing any.
+  segments: z
+    .array(ScriptSegmentSchema)
+    .refine((segments) => segments.some(showsNews), 'the script has no news: add at least one "item" with its text'),
 });
 
 /**
