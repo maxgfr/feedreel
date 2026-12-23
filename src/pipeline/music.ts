@@ -10,7 +10,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import type { GlobalConfig, RenderedSegment, VideoScript, VideoScriptInput } from '../types';
-import { paths } from '../../config';
 import { execOrThrow } from '../exec';
 import { ensureDir, framesForDuration } from '../util';
 import { createLogger } from '../log';
@@ -84,15 +83,15 @@ export async function fitMusic(
 
 /**
  * Assembles the soundtrack: fixed scene durations (+ auto outro) and a fitted
- * background track. Returns the `VideoScript` ready for Remotion.
+ * background track, written to `workDir`. Returns the `VideoScript` ready for Remotion.
  */
 export async function assembleMusicVideo(args: {
   script: VideoScriptInput;
   cfg: GlobalConfig;
   date: string;
+  workDir: string;
 }): Promise<VideoScript> {
-  const { script, cfg, date } = args;
-  const p = paths(cfg, date);
+  const { script, cfg, date, workDir } = args;
   const { introSec, itemSec, outroSec } = cfg.scene;
 
   // Fixed durations per segment, then a synthetic "subscribe" outro at the end.
@@ -114,7 +113,7 @@ export async function assembleMusicVideo(args: {
   const track = fixed && fs.existsSync(fixed) ? fixed : pickTrack(cfg.music.dir, date);
   let audioFile = '';
   if (track) {
-    audioFile = p.audioFile;
+    audioFile = path.join(workDir, 'music.wav');
     await fitMusic(track, totalSec, audioFile, cfg.music.fadeSec, cfg.music.volume);
     logger.info(`track "${path.basename(track)}" fitted to ${totalSec.toFixed(1)}s`);
   } else {

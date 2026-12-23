@@ -6,9 +6,10 @@
  *               plus a copy-paste caption at output/<date>.txt.
  */
 import fs from 'node:fs';
+import path from 'node:path';
 import type { GlobalConfig, RssItem, VideoScriptInput } from '../types';
 import { loadConfig, paths } from '../../config/index';
-import { assertDate, putInPlace, today, writeFileWhole } from '../util';
+import { assertDate, exclusively, makeWorkDir, replaceTogether, today, writeFileWhole } from '../util';
 import { log } from '../log';
 import { fetchFeeds } from './fetchRss';
 import { openDb, selectNewItems, markSeen, closeDb } from './dedup';
@@ -80,22 +81,36 @@ export async function render(args: { date?: string } = {}): Promise<RenderResult
   }
   // Read now: the list can change during the render.
   const used = usedItems(p, script);
-  const video = await assembleMusicVideo({ script, cfg, date });
-
-  let outputFile: string;
+  const { outputFile, textFile } = p;
+  // In the output folder, so that the finished files only have to be renamed.
+  const workDir = makeWorkDir(cfg.outputDir);
   try {
-    outputFile = await renderVideo({ script: video, cfg, date });
-  } finally {
-    await closeBrowser();
-  }
-  log.info(`Video rendered → ${outputFile}`);
+    let finishedVideo: string;
+    try {
+      const video = await assembleMusicVideo({ script, cfg, date, workDir });
+      finishedVideo = await renderVideo({ script: video, cfg, workDir });
+    } finally {
+      await closeBrowser();
+    }
 
-  // Copy-paste caption (title + description + hashtags + sources).
-  const textFile = p.textFile;
-  const newTextFile = `${textFile}.new`;
-  fs.writeFileSync(newTextFile, buildCaption(script, cfg.language.sourcesLabel), 'utf8');
-  putInPlace(newTextFile, textFile);
-  log.info(`Caption written → ${textFile}`);
+    // Copy-paste caption (title + description + hashtags + sources).
+    const finishedCaption = path.join(workDir, 'caption.txt');
+    fs.writeFileSync(finishedCaption, buildCaption(script, cfg.language.sourcesLabel), 'utf8');
+
+    // Together: a caption never stands next to the video of another script.
+    exclusively(path.join(cfg.outputDir, `.${date}.lock`), () =>
+      replaceTogether(
+        [
+          { finished: finishedVideo, file: outputFile },
+          { finished: finishedCaption, file: textFile },
+        ],
+        workDir,
+      ),
+    );
+  } finally {
+    fs.rmSync(workDir, { recursive: true, force: true });
+  }
+  log.info(`Video and caption ready → ${outputFile}`);
 
   // Mark the day's items as seen now that the video succeeded (idempotent).
   try {

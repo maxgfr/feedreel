@@ -20,8 +20,23 @@ vi.mock('@remotion/renderer', () => ({
 
 const DATE = '2026-06-06';
 
-/** Writes its output file, then fails when FAKE_FFMPEG_EXIT says so. */
-const FAKE_FFMPEG = '#!/bin/sh\nfor out; do :; done\nprintf "$FAKE_FFMPEG_TEXT" > "$out"\nexit "$FAKE_FFMPEG_EXIT"\n';
+/**
+ * Writes its output file, then fails when FAKE_FFMPEG_EXIT says so. When FAKE_FFMPEG_PAIR is a
+ * folder, it first waits there for a second ffmpeg (5 s at most).
+ */
+const FAKE_FFMPEG = `#!/bin/sh
+for out; do :; done
+printf "$FAKE_FFMPEG_TEXT" > "$out"
+if [ -n "$FAKE_FFMPEG_PAIR" ]; then
+  : > "$FAKE_FFMPEG_PAIR/$$"
+  tries=0
+  while [ "$(ls "$FAKE_FFMPEG_PAIR" | wc -l)" -lt 2 ] && [ "$tries" -lt 50 ]; do
+    sleep 0.1
+    tries=$((tries + 1))
+  done
+fi
+exit "$FAKE_FFMPEG_EXIT"
+`;
 
 const CONFIG = `
 format: { width: 1080, height: 1920, fps: 30 }
@@ -111,6 +126,29 @@ describe('render', () => {
     expect(read('output', `${DATE}.previous.mp4`)).toBe('video');
     expect(read('output', `${DATE}.txt`)).toContain('https://site.test/b');
     expect(read('output', `${DATE}.previous.txt`)).toContain('https://site.test/a');
+  });
+
+  it('finishes two renders of the same day that overlap', async () => {
+    writeScript(['a']);
+    fs.mkdirSync(file('pair'));
+    vi.stubEnv('FAKE_FFMPEG_PAIR', file('pair'));
+    await Promise.all([render({ date: DATE }), render({ date: DATE })]);
+    expect(fs.readdirSync(file('output')).sort()).toEqual(
+      [`${DATE}.mp4`, `${DATE}.previous.mp4`, `${DATE}.previous.txt`, `${DATE}.txt`].sort(),
+    );
+    expect(read('output', `${DATE}.mp4`)).toBe('video');
+  });
+
+  it('never leaves the caption of one script next to the video of another', async () => {
+    writeScript(['a']);
+    await render({ date: DATE });
+    // In the way of a caption written next to the final one.
+    fs.mkdirSync(file('output', `${DATE}.txt.new`));
+    writeScript(['b']);
+    vi.stubEnv('FAKE_FFMPEG_TEXT', 'second');
+    await render({ date: DATE }).catch(() => {});
+    const story = read('output', `${DATE}.mp4`) === 'second' ? 'b' : 'a';
+    expect(read('output', `${DATE}.txt`)).toContain(`https://site.test/${story}`);
   });
 
   it('refuses the script of another day', async () => {

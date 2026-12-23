@@ -96,8 +96,9 @@ Deduplication is persisted in SQLite (`feedreel.db`): items are marked seen only
 after a successful `render`, so a second run on the same day won't repeat the same
 news, while re-running `prepare` before rendering is safe.
 
-A video appears in `output/` only once it is finished. Rendering the same day again keeps the
-video and caption it replaces as `output/<date>.previous.mp4` and `output/<date>.previous.txt`.
+A video and its caption appear in `output/` together, once both are finished; until then they are
+in a hidden folder there, one per render. Rendering the same day again keeps the pair it replaces
+as `output/<date>.previous.mp4` and `output/<date>.previous.txt`.
 
 ## Configuration (environment variables)
 
@@ -107,7 +108,7 @@ All have defaults (see `config/index.ts`). Relative paths resolve from the proje
 |---|---|---|
 | `FEEDREEL_CONFIG` | `config/feedreel.yaml` | Active config file |
 | `FEEDREEL_OUTPUT_DIR` | `output` | Rendered videos directory |
-| `FEEDREEL_CACHE_DIR` | `cache` | items / scripts / audio cache |
+| `FEEDREEL_CACHE_DIR` | `cache` | items / scripts cache |
 | `FEEDREEL_DB_PATH` | `feedreel.db` | SQLite dedup database |
 | `FEEDREEL_MUSIC_TRACK` | (config) | Override the background track |
 | `FEEDREEL_FPS` / `FEEDREEL_WIDTH` / `FEEDREEL_HEIGHT` | `30` / `1080` / `1920` | Video format |

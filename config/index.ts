@@ -59,8 +59,6 @@ export function paths(cfg: GlobalConfig, date: string) {
   return {
     itemsFile: path.join(cfg.cacheDir, 'items', `${date}.json`),
     scriptFile: path.join(cfg.cacheDir, 'scripts', `${date}.json`),
-    audioFile: path.join(cfg.cacheDir, 'audio', `${date}.wav`),
-    outputDir: cfg.outputDir,
     outputFile: path.join(cfg.outputDir, `${date}.mp4`),
     textFile: path.join(cfg.outputDir, `${date}.txt`),
   };

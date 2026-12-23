@@ -14,8 +14,6 @@ import path from 'node:path';
 import { bundle } from '@remotion/bundler';
 import { selectComposition, renderMedia, openBrowser } from '@remotion/renderer';
 import type { GlobalConfig, VideoScript } from '../types';
-import { paths } from '../../config/index';
-import { ensureDir, putInPlace } from '../util';
 import { execOrThrow } from '../exec';
 import { log } from '../log';
 
@@ -76,25 +74,23 @@ export async function closeBrowser(): Promise<void> {
 }
 
 /**
- * Renders the video and returns the path to the final MP4.
+ * Renders the video to `workDir`, a folder of this render only, and returns its path there.
  *
  * Steps:
  *  1. bundle (cached) → serveUrl
  *  2. `selectComposition` id `FeedReelVideo` with the script as `inputProps`
  *  3. `renderMedia` H.264 WITHOUT audio (`muted`) to a temporary file
- *  4. ffmpeg muxing: copy video + encode AAC audio to `outputFile`
+ *  4. ffmpeg muxing: copy video + encode AAC audio to the finished video
  *     (conditional: if audio is absent, the silent video is simply remuxed).
  *
- * `outputFile` only ever holds a finished video: ffmpeg writes to a file next to it,
- * and the video it replaces is kept as `<date>.previous.mp4`.
+ * The caller puts it in place with its caption, and removes `workDir`.
  */
 export async function renderVideo(args: {
   script: VideoScript;
   cfg: GlobalConfig;
-  date: string;
+  workDir: string;
 }): Promise<string> {
-  const { script, cfg, date } = args;
-  const p = paths(cfg, date);
+  const { script, cfg, workDir } = args;
 
   // `inputProps` expects a Record<string, unknown>: the VideoScript is a flat serializable object.
   const inputProps = script as unknown as Record<string, unknown>;
@@ -110,60 +106,49 @@ export async function renderVideo(args: {
     puppeteerInstance: browser,
   });
 
-  // Temporary silent video next to the cached audio.
-  const silentVideo = path.join(cfg.cacheDir, 'audio', `${date}-silent.mp4`);
-  ensureDir(path.dirname(silentVideo));
-  const unfinished = path.join(p.outputDir, `${date}.partial.mp4`);
+  const silentVideo = path.join(workDir, 'silent.mp4');
+  const finished = path.join(workDir, 'video.mp4');
 
-  try {
-    logger.info(`Rendering silent video → ${silentVideo}`);
-    await renderMedia({
-      composition,
-      serveUrl,
-      codec: 'h264',
-      outputLocation: silentVideo,
-      inputProps,
-      muted: true,
-      concurrency: 2,
-      puppeteerInstance: browser,
-    });
+  logger.info(`Rendering silent video → ${silentVideo}`);
+  await renderMedia({
+    composition,
+    serveUrl,
+    codec: 'h264',
+    outputLocation: silentVideo,
+    inputProps,
+    muted: true,
+    concurrency: 2,
+    puppeteerInstance: browser,
+  });
 
-    ensureDir(p.outputDir);
+  const hasAudio =
+    typeof script.audioFile === 'string' &&
+    script.audioFile.length > 0 &&
+    fs.existsSync(script.audioFile);
 
-    const hasAudio =
-      typeof script.audioFile === 'string' &&
-      script.audioFile.length > 0 &&
-      fs.existsSync(script.audioFile);
-
-    if (hasAudio) {
-      // Muxing: video copied as-is + audio track re-encoded to AAC.
-      logger.info(`Muxing AAC audio → ${p.outputFile}`);
-      await execOrThrow('ffmpeg', [
-        '-y',
-        '-i',
-        silentVideo,
-        '-i',
-        script.audioFile,
-        '-c:v',
-        'copy',
-        '-c:a',
-        'aac',
-        '-b:a',
-        '192k',
-        '-shortest',
-        unfinished,
-      ]);
-    } else {
-      // No audio: simply remux the silent video to the final output.
-      logger.warn(`Audio missing, output without audio track → ${p.outputFile}`);
-      await execOrThrow('ffmpeg', ['-y', '-i', silentVideo, '-c:v', 'copy', unfinished]);
-    }
-    putInPlace(unfinished, p.outputFile);
-  } finally {
-    // Clean up the intermediates (avoids disk accumulation).
-    fs.rmSync(silentVideo, { force: true });
-    fs.rmSync(unfinished, { force: true });
+  if (hasAudio) {
+    // Muxing: video copied as-is + audio track re-encoded to AAC.
+    logger.info('Muxing AAC audio');
+    await execOrThrow('ffmpeg', [
+      '-y',
+      '-i',
+      silentVideo,
+      '-i',
+      script.audioFile,
+      '-c:v',
+      'copy',
+      '-c:a',
+      'aac',
+      '-b:a',
+      '192k',
+      '-shortest',
+      finished,
+    ]);
+  } else {
+    // No audio: simply remux the silent video to the final output.
+    logger.warn('Audio missing, output without audio track');
+    await execOrThrow('ffmpeg', ['-y', '-i', silentVideo, '-c:v', 'copy', finished]);
   }
 
-  return p.outputFile;
+  return finished;
 }

@@ -87,7 +87,7 @@ export interface GlobalConfig {
   projectRoot: string;
   /** Output directory for the videos. */
   outputDir: string;
-  /** Cache directory (items + scripts + audio). */
+  /** Cache directory (items + scripts). */
   cacheDir: string;
   /** Path of the deduplication SQLite database. */
   dbPath: string;
