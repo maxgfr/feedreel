@@ -15,7 +15,7 @@ import { bundle } from '@remotion/bundler';
 import { selectComposition, renderMedia, openBrowser } from '@remotion/renderer';
 import type { GlobalConfig, VideoScript } from '../types';
 import { paths } from '../../config/index';
-import { ensureDir } from '../util';
+import { ensureDir, putInPlace } from '../util';
 import { execOrThrow } from '../exec';
 import { log } from '../log';
 
@@ -84,6 +84,9 @@ export async function closeBrowser(): Promise<void> {
  *  3. `renderMedia` H.264 WITHOUT audio (`muted`) to a temporary file
  *  4. ffmpeg muxing: copy video + encode AAC audio to `outputFile`
  *     (conditional: if audio is absent, the silent video is simply remuxed).
+ *
+ * `outputFile` only ever holds a finished video: ffmpeg writes to a file next to it,
+ * and the video it replaces is kept as `<date>.previous.mp4`.
  */
 export async function renderVideo(args: {
   script: VideoScript;
@@ -110,6 +113,7 @@ export async function renderVideo(args: {
   // Temporary silent video next to the cached audio.
   const silentVideo = path.join(cfg.cacheDir, 'audio', `${date}-silent.mp4`);
   ensureDir(path.dirname(silentVideo));
+  const unfinished = path.join(p.outputDir, `${date}.partial.mp4`);
 
   try {
     logger.info(`Rendering silent video → ${silentVideo}`);
@@ -147,16 +151,18 @@ export async function renderVideo(args: {
         '-b:a',
         '192k',
         '-shortest',
-        p.outputFile,
+        unfinished,
       ]);
     } else {
       // No audio: simply remux the silent video to the final output.
       logger.warn(`Audio missing, output without audio track → ${p.outputFile}`);
-      await execOrThrow('ffmpeg', ['-y', '-i', silentVideo, '-c:v', 'copy', p.outputFile]);
+      await execOrThrow('ffmpeg', ['-y', '-i', silentVideo, '-c:v', 'copy', unfinished]);
     }
+    putInPlace(unfinished, p.outputFile);
   } finally {
-    // Clean up the silent intermediate (avoids disk accumulation).
+    // Clean up the intermediates (avoids disk accumulation).
     fs.rmSync(silentVideo, { force: true });
+    fs.rmSync(unfinished, { force: true });
   }
 
   return p.outputFile;

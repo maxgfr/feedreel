@@ -142,6 +142,18 @@ describe('fetchFeeds', () => {
     expect(items).toEqual([]);
   });
 
+  it('never logs the key held by the address of a private feed', async () => {
+    const key = 'abc' + '123';
+    const feed = `https://user:${key}@feed.test/rss?key=${key}`;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error(`cannot read ${feed}`))));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await fetchFeeds([feed], cfg);
+    const logged = warn.mock.calls.flat().join('\n');
+    expect(logged).toContain('feed.test/rss');
+    expect(logged).not.toContain(key);
+  });
+
   it('returns an empty array with no feeds (no network call)', async () => {
     const fetchSpy = vi.fn(() => Promise.reject(new Error('must not be called')));
     vi.stubGlobal('fetch', fetchSpy);

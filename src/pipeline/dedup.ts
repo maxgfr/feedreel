@@ -28,7 +28,7 @@ export function openDb(cfg: GlobalConfig): Database.Database {
 /**
  * Selects the items never seen before.
  *
- * - Discards ids already present in the database.
+ * - Discards the items whose id, or address, is already present in the database.
  * - Sorts by `publishedAt` DESCENDING (freshest first).
  * - Truncates to `maxItems`.
  * - If `opts.mark !== false`, marks the kept ids (`INSERT OR IGNORE`).
@@ -44,7 +44,9 @@ export function selectNewItems(
   const seenStmt = db.prepare<[string], { id: string }>('SELECT id FROM seen_items WHERE id = ?');
 
   // Keep only the items missing from the database.
-  const fresh = items.filter((item) => seenStmt.get(item.id) === undefined);
+  const fresh = items.filter(
+    (item) => seenStmt.get(item.id) === undefined && seenStmt.get(item.url) === undefined,
+  );
 
   // Sort by descending freshness (ISO 8601 date -> safe lexicographic comparison).
   fresh.sort((a, b) => (a.publishedAt < b.publishedAt ? 1 : a.publishedAt > b.publishedAt ? -1 : 0));
@@ -67,13 +69,13 @@ export function selectNewItems(
  * Permanently marks items as seen (`INSERT OR IGNORE`).
  * Call once the video has been produced successfully (idempotent).
  */
-export function markSeen(db: Database.Database, items: RssItem[]): void {
+export function markSeen(db: Database.Database, items: Pick<RssItem, 'id'>[]): void {
   if (items.length === 0) return;
   const insertStmt = db.prepare<[string, string]>(
     'INSERT OR IGNORE INTO seen_items (id, first_seen_at) VALUES (?, ?)',
   );
   const now = new Date().toISOString();
-  const insertMany = db.transaction((rows: RssItem[]) => {
+  const insertMany = db.transaction((rows: Pick<RssItem, 'id'>[]) => {
     for (const row of rows) {
       insertStmt.run(row.id, now);
     }

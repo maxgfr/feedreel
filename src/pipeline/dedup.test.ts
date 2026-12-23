@@ -4,7 +4,7 @@ import os from 'node:os';
 import path from 'node:path';
 import type Database from 'better-sqlite3';
 import type { GlobalConfig, RssItem } from '../types';
-import { closeDb, openDb, selectNewItems } from './dedup';
+import { closeDb, markSeen, openDb, selectNewItems } from './dedup';
 
 /** Creates a test config pointing `dbPath` at a unique temporary file. */
 function makeTestConfig(): GlobalConfig {
@@ -93,6 +93,12 @@ describe('dedup', () => {
     // 2nd pass with the same items: everything has already been seen.
     const second = selectNewItems(db, items, MAX_ITEMS);
     expect(second).toEqual([]);
+  });
+
+  it('discards an item marked by its address', () => {
+    const [a, b] = [item('a', '2026-06-01T08:00:00.000Z'), item('b', '2026-06-03T08:00:00.000Z')];
+    markSeen(db, [{ id: a.url }]);
+    expect(selectNewItems(db, [a, b], MAX_ITEMS).map((i) => i.id)).toEqual(['b']);
   });
 
   it('marks nothing when opts.mark = false', () => {

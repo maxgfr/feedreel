@@ -49,7 +49,8 @@ export function exec(
     child.stderr.on('data', (d) => (stderr += d.toString()));
     child.on('error', (err) => {
       if (timer) clearTimeout(timer);
-      reject(err);
+      const missing = (err as NodeJS.ErrnoException).code === 'ENOENT';
+      reject(missing ? new Error(`${cmd} was not found. Install it and make sure it is on the PATH.`) : err);
     });
     child.on('close', (code) => {
       if (timer) clearTimeout(timer);

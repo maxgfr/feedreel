@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import { z } from 'zod';
 import type { VideoScriptInput } from '../types';
+import { domainOf } from '../util';
 
 /**
  * Zod schema for a script segment.
@@ -87,7 +88,8 @@ export function loadScript(scriptFile: string): VideoScriptInput {
     raw = fs.readFileSync(scriptFile, 'utf8');
   } catch {
     throw new Error(
-      `No script found at ${scriptFile}. Write it first (see the "feedreel" skill), then run "feedreel render".`,
+      `No script found at ${scriptFile}. Write it first (see the "feedreel" skill), then run "feedreel render". ` +
+        'For the script of another day, add --date YYYY-MM-DD.',
     );
   }
   return parseScriptJson(raw);
@@ -101,7 +103,7 @@ export function loadScript(scriptFile: string): VideoScriptInput {
 export function buildCaption(script: VideoScriptInput, sourcesLabel = 'Sources'): string {
   const sources = script.segments
     .filter((s) => s.type === 'item' && typeof s.url === 'string' && s.url !== '')
-    .map((s) => `- ${s.source ?? ''} : ${s.url}`);
+    .map((s) => `- ${s.source || domainOf(s.url ?? '')} : ${s.url}`);
 
   const blocks = [script.title.trim(), script.description.trim()];
   if (script.hashtags.length > 0) blocks.push(script.hashtags.join(' '));

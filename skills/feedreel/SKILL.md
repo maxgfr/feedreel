@@ -30,6 +30,7 @@ cache/items/<date>.json
 Each item has: `title`, `url`, `summary`, `source`, `publishedAt`.
 If the file has `[]` (no new item), tell the user there is nothing fresh to make
 a video from today, and stop.
+If the command fails because no feed could be read, say so: it does not mean that there is no news.
 
 ### 2. Write the video script
 
@@ -95,7 +96,7 @@ Rules:
   transfers, analysis).
 - `headline` ≤ 60 characters, `body` ≤ 140 characters.
 - `url` and `source` copied faithfully from the source item.
-- `date` matches the file.
+- `date` matches the file (`render` refuses another one).
 - `hashtags`: 8–15 relevant, language-appropriate tags, each starting with `#`, no spaces.
 - `commentPrompt` (recommended): ONE short comment-bait question, **tied to a real
   story you selected today** (name the actual subject), ≤ ~90 characters, ending
@@ -147,6 +148,7 @@ social posts.
 ## Notes
 
 - A specific date: append `--date YYYY-MM-DD` to both `prepare` and `render`.
-- Switch feed set: `FEEDREEL_CONFIG=config/feedreel.tech.yaml pnpm feedreel prepare`.
+- Switch feed set: `FEEDREEL_CONFIG=config/feedreel.tech.yaml pnpm feedreel prepare`. For a second
+  video on the same day, also set `FEEDREEL_CACHE_DIR` and `FEEDREEL_OUTPUT_DIR`, or it replaces the first.
 - Dedup is persisted in `feedreel.db`: items are marked seen only after a
   successful `render`, so re-running `prepare` before rendering is safe.

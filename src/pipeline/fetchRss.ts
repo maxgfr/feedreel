@@ -125,13 +125,28 @@ async function fetchFeed(feedUrl: string, cfg: GlobalConfig): Promise<RssItem[]>
   }
 }
 
+/** Address of a feed without what can be a secret: user, password and query. */
+function publicAddress(feedUrl: string): string {
+  try {
+    const { host, pathname } = new URL(feedUrl);
+    return host + pathname;
+  } catch {
+    return 'unreadable address';
+  }
+}
+
 /**
  * Fetches ALL feeds in parallel (`Promise.allSettled`).
  * A failing feed is silently ignored (warn log, we keep going).
  * The items from successful feeds are aggregated then de-duplicated by `id`
  * (the same article may appear in two feeds).
+ * `onFailure` is called once per feed that could not be read.
  */
-export async function fetchFeeds(feeds: string[], cfg: GlobalConfig): Promise<RssItem[]> {
+export async function fetchFeeds(
+  feeds: string[],
+  cfg: GlobalConfig,
+  onFailure: () => void = () => {},
+): Promise<RssItem[]> {
   const settled = await Promise.allSettled(feeds.map((feedUrl) => fetchFeed(feedUrl, cfg)));
 
   const merged: RssItem[] = [];
@@ -140,7 +155,11 @@ export async function fetchFeeds(feeds: string[], cfg: GlobalConfig): Promise<Rs
   settled.forEach((outcome, index) => {
     const feedUrl = feeds[index] ?? '<unknown>';
     if (outcome.status === 'rejected') {
-      logger.warn(`Feed ignored (${feedUrl}): ${String(outcome.reason)}`);
+      // A private feed often holds its key in its address: the log never shows it.
+      const address = publicAddress(feedUrl);
+      const reason = String(outcome.reason).replaceAll(feedUrl, address);
+      logger.warn(`Feed ${index + 1} ignored (${address}): ${reason}`);
+      onFailure();
       return;
     }
     for (const item of outcome.value) {
