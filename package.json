@@ -23,14 +23,14 @@
     "setup": "bash scripts/setup.sh"
   },
   "dependencies": {
-    "@remotion/bundler": "^4.0.473",
-    "@remotion/cli": "^4.0.473",
-    "@remotion/renderer": "^4.0.473",
+    "@remotion/bundler": "^4.0.549",
+    "@remotion/cli": "^4.0.549",
+    "@remotion/renderer": "^4.0.549",
     "better-sqlite3": "^11.8.1",
     "commander": "^13.1.0",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
-    "remotion": "^4.0.473",
+    "remotion": "^4.0.549",
     "rss-parser": "^3.13.0",
     "yaml": "^2.9.0",
     "zod": "^4.6.7"
