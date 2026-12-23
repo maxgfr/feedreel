@@ -13,6 +13,7 @@ import { assertDate, exclusively, makeWorkDir, replaceTogether, today, writeFile
 import { log } from '../log';
 import { fetchFeeds } from './fetchRss';
 import { openDb, selectNewItems, markSeen, closeDb } from './dedup';
+import { withoutKeys } from './links';
 import { loadScript, buildCaption } from './script';
 import { assembleMusicVideo } from './music';
 import { renderVideo, closeBrowser } from './render';
@@ -95,7 +96,14 @@ export async function render(args: { date?: string } = {}): Promise<RenderResult
 
     // Copy-paste caption (title + description + hashtags + sources).
     const finishedCaption = path.join(workDir, 'caption.txt');
-    fs.writeFileSync(finishedCaption, buildCaption(script, cfg.language.sourcesLabel), 'utf8');
+    const caption = withoutKeys(buildCaption(script, cfg.language.sourcesLabel));
+    fs.writeFileSync(finishedCaption, caption.text, 'utf8');
+    for (const { site, name } of caption.removed) {
+      log.warn(
+        `A link to ${site} held what looks like a private key ("${name}"): it is left out of the caption. ` +
+          'Check that the link still opens, or give a public one.',
+      );
+    }
 
     // Together: a caption never stands next to the video of another script.
     exclusively(path.join(cfg.outputDir, `.${date}.lock`), () =>
@@ -128,8 +136,9 @@ export async function render(args: { date?: string } = {}): Promise<RenderResult
     date,
     outputFile,
     textFile,
-    title: script.title,
-    description: script.description,
+    // The terminal shows them to copy and paste too.
+    title: withoutKeys(script.title).text,
+    description: withoutKeys(script.description).text,
     hashtags: script.hashtags,
   };
 }

@@ -100,6 +100,10 @@ A video and its caption appear in `output/` together, once both are finished; un
 in a hidden folder there, one per render. Rendering the same day again keeps the pair it replaces
 as `output/<date>.previous.mp4` and `output/<date>.previous.txt`.
 
+A link of a private feed can carry your key (`?token=…`). What is recognized as one by its name is
+left out of the caption, with a warning so that you can check the link. A key that is part of the
+path of a link cannot be recognized: read the caption before you post it.
+
 ## Configuration (environment variables)
 
 All have defaults (see `config/index.ts`). Relative paths resolve from the project root.

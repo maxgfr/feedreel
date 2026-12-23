@@ -145,6 +145,9 @@ Give the user the absolute path of `output/<date>.mp4` and print the contents of
 `output/<date>.txt` so they can copy the title/description/hashtags into their
 social posts.
 
+If `render` warned that a link held what looks like a private key, tell the user which site and
+parameter it named, and that the link in the caption may no longer open. Never put the key back.
+
 ## Notes
 
 - A specific date: append `--date YYYY-MM-DD` to both `prepare` and `render`.

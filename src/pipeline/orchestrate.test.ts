@@ -151,6 +151,21 @@ describe('render', () => {
     expect(read('output', `${DATE}.txt`)).toContain(`https://site.test/${story}`);
   });
 
+  it('leaves the key of a private link out of what is published, and says so', async () => {
+    const key = 'demo' + 'only';
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    writeScript([`a?id=12&token=${key}`]);
+    const script = JSON.parse(read('cache', 'scripts', `${DATE}.json`)) as object;
+    const description = `Read https://site.test/b?token=${key}`;
+    fs.writeFileSync(file('cache', 'scripts', `${DATE}.json`), JSON.stringify({ ...script, title: 'T', description }));
+    const result = await render({ date: DATE });
+    expect(read('output', `${DATE}.txt`)).toContain('https://site.test/a?id=12\n');
+    expect(read('output', `${DATE}.txt`) + result.description).not.toContain(key);
+    const warned = warn.mock.calls.flat().join('\n');
+    expect(warned).toMatch(/site\.test .*"token"/);
+    expect(warned).not.toContain(key);
+  });
+
   it('refuses the script of another day', async () => {
     writeScript(['a'], '2026-06-05');
     await expect(render({ date: DATE })).rejects.toThrow(/2026-06-05/);
