@@ -5,11 +5,12 @@ FeedReel turns RSS feeds into a single 1080×1920 vertical video (YouTube Shorts
 TikTok / Instagram Reels format), music only, with an auto "subscribe" outro — and
 a ready-to-paste **title + description + hashtags** you post manually.
 
-Everything runs locally. The pipeline pulls your RSS feeds, deduplicates against
+The two commands run on your machine. The pipeline pulls your RSS feeds, deduplicates against
 past videos, and renders a fully code-generated video with
 [Remotion](https://www.remotion.dev/). The editorial work (selecting items,
 writing the script/title/description) is done by the bundled **agent skill**
-(any agent that reads skills: Claude Code, Codex, OpenCode…).
+(any agent that reads skills: Claude Code, Codex, OpenCode…). Unless its model runs on your
+machine, the agent sends what it reads to its provider: see [What leaves your machine](#what-leaves-your-machine).
 
 |  |  |
 |---|---|
@@ -56,8 +57,9 @@ headless browser, creates the working directories, and creates
 
 ## Configuration (private)
 
-Your feeds live in **`config/feedreel.yaml`**, which is **gitignored** (your RSS
-feeds stay private). Start from the committed template:
+Your feeds live in **`config/feedreel.yaml`**, which is **gitignored**: they are never committed.
+The agent does read this file (see [What leaves your machine](#what-leaves-your-machine)). Start
+from the committed template:
 
 ```bash
 cp config/feedreel.example.yaml config/feedreel.yaml   # then edit your feeds
@@ -76,9 +78,8 @@ its own `FEEDREEL_CACHE_DIR` and `FEEDREEL_OUTPUT_DIR`.
 ## Usage
 
 Tell your agent **"generate me the video"** (or _"génère moi la vidéo"_). The
-**`feedreel`** skill drives the whole flow locally: prepare → write the script →
-render → report the MP4 and the copy-paste caption. Nothing leaves your machine
-except fetching the RSS feeds.
+**`feedreel`** skill drives the whole flow: prepare → write the script →
+render → report the MP4 and the copy-paste caption.
 
 Under the hood it runs two commands (both accept `--date YYYY-MM-DD`, default today):
 
@@ -103,6 +104,22 @@ as `output/<date>.previous.mp4` and `output/<date>.previous.txt`.
 A link of a private feed can carry your key (`?token=…`). What is recognized as one by its name is
 left out of the caption, with a warning so that you can check the link. A key that is part of the
 path of a link cannot be recognized: read the caption before you post it.
+
+## What leaves your machine
+
+| Step | Where it runs | What is sent |
+|---|---|---|
+| `feedreel prepare` | your machine | the request to each of your feeds, to the site of that feed |
+| Writing the script | **your agent** | what the agent reads, to the provider of its model |
+| `feedreel render` | your machine | nothing |
+
+Setup also downloads the dependencies, the music, the fonts and the headless browser.
+
+To write the script, the skill has the agent read the prepared articles (titles, summaries, links),
+`config/feedreel.yaml` (**with the addresses of your feeds, and any key they hold**) and the output
+of the commands. With a cloud model, all of it goes to its provider, under that provider's terms. To
+keep a feed confidential, use an agent whose model runs on your machine, or write
+`cache/scripts/<date>.json` yourself: the commands need no agent.
 
 ## Configuration (environment variables)
 

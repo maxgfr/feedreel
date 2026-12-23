@@ -7,9 +7,14 @@ disable-model-invocation: true
 # Skill: feedreel (daily video)
 
 You drive the `feedreel` pipeline to produce **one vertical video** from the
-project's RSS feeds. The pipeline is local and deterministic; **you** do the
-editorial work (selecting items and writing the script, title, description and
+project's RSS feeds. The two commands run on the user's machine and are deterministic; **you** do
+the editorial work (selecting items and writing the script, title, description and
 hashtags). Music only — there is no voice-over.
+
+What you read goes to the provider of your model: the prepared items and the configuration, which
+holds the addresses of the feeds and sometimes a private key in them. If the user asks that a feed
+stay on their machine and your model does not run there, say so before reading, and stop. Never
+repeat the address of a feed in your answers or in the script.
 
 All paths are relative to the project root. `<date>` is `YYYY-MM-DD` (default: today).
 
