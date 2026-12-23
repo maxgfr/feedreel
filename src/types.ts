@@ -125,6 +125,12 @@ export interface RssItem {
   publishedAt: string;
 }
 
+/** An item of a prepared list (cache/items/<date>.json). */
+export interface PreparedItem extends RssItem {
+  /** It joined the list once the script of the day existed: its writer may never have seen it. */
+  afterScript?: true;
+}
+
 /** A segment type in the rendered video. */
 export type SegmentType = 'intro' | 'item' | 'outro';
 

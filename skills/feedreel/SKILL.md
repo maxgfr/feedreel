@@ -33,6 +33,8 @@ cache/items/<date>.json
 ```
 
 Each item has: `title`, `url`, `summary`, `source`, `publishedAt`.
+`afterScript: true` means that the item joined the list once a script existed for that day. Treat it
+like the others; if your script does not use it, it will be offered again.
 If the file has `[]` (no new item), tell the user there is nothing fresh to make
 a video from today, and stop.
 If the command fails because no feed could be read, say so: it does not mean that there is no news.

@@ -204,6 +204,23 @@ describe('prepare', () => {
     expect(prepared()).toEqual(['b']);
   });
 
+  it('offers what arrived after the script was written, even when the script is corrected since', async () => {
+    publish('a');
+    await prepare({ date: DATE });
+    writeScript(['a']);
+    publish('a', 'b');
+    await prepare({ date: DATE });
+    publish('a', 'b', 'c');
+    await prepare({ date: DATE });
+    writtenAt(10, 'cache', 'items', `${DATE}.json`);
+    const corrected = { ...(JSON.parse(read('cache', 'scripts', `${DATE}.json`)) as object), title: 'Corrected' };
+    fs.writeFileSync(file('cache', 'scripts', `${DATE}.json`), JSON.stringify(corrected));
+    writtenAt(11, 'cache', 'scripts', `${DATE}.json`);
+    await render({ date: DATE });
+    await prepare({ date: DATE });
+    expect(prepared()).toEqual(['b', 'c']);
+  });
+
   it('does not repeat an item shown after it left the prepared list', async () => {
     writeScript(['a']);
     publish('b');

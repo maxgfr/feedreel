@@ -7,7 +7,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import type { GlobalConfig, RssItem, VideoScriptInput } from '../types';
+import type { PreparedItem, RssItem, VideoScriptInput } from '../types';
 import { loadConfig, paths } from '../../config/index';
 import { assertDate, exclusively, makeWorkDir, replaceTogether, today, writeFileWhole } from '../util';
 import { log } from '../log';
@@ -43,7 +43,7 @@ export async function prepare(args: { date?: string } = {}): Promise<PrepareResu
   const cfg = loadConfig();
   const date = args.date ?? today();
   assertDate(date);
-  const { itemsFile } = paths(cfg, date);
+  const { itemsFile, scriptFile } = paths(cfg, date);
 
   let failures = 0;
   const fetched = await fetchFeeds(cfg.feeds, cfg, () => failures++);
@@ -52,16 +52,38 @@ export async function prepare(args: { date?: string } = {}): Promise<PrepareResu
     throw new Error('No feed could be read. Check the connection and the "feeds" of the configuration.');
   }
   const db = openDb(cfg);
-  let items: RssItem[];
+  let items: PreparedItem[];
   try {
     items = selectNewItems(db, fetched, cfg.video.maxItems, { mark: false });
   } finally {
     closeDb(db);
   }
 
+  if (fs.existsSync(scriptFile)) items = markLateItems(items, itemsFile);
   writeFileWhole(itemsFile, JSON.stringify(items, null, 2));
   log.info(`${items.length} item(s) prepared → ${itemsFile}`);
   return { date, itemsFile, count: items.length };
+}
+
+/** A list prepared before. Throws if there is none, or if it cannot be read. */
+function readItems(itemsFile: string): PreparedItem[] {
+  const list: unknown = JSON.parse(fs.readFileSync(itemsFile, 'utf8'));
+  if (!Array.isArray(list)) throw new Error('not a list');
+  return list as PreparedItem[];
+}
+
+/**
+ * Marks the items that join the list once the script is written. The dates of the two files
+ * do not tell them apart: correcting the script later makes it the newer one.
+ */
+function markLateItems(items: RssItem[], itemsFile: string): PreparedItem[] {
+  let known = new Set<string>();
+  try {
+    known = new Set(readItems(itemsFile).flatMap((item) => (item.afterScript ? [] : [item.id])));
+  } catch {
+    /* no list for this script: its writer is not known to have seen any of them. */
+  }
+  return items.map((item): PreparedItem => (known.has(item.id) ? item : { ...item, afterScript: true }));
 }
 
 /**
@@ -145,26 +167,27 @@ export async function render(args: { date?: string } = {}): Promise<RenderResult
 
 /**
  * The items a video uses up: those of the list its script was written from, chosen or
- * not. When the list was prepared again since, it holds items the writer never saw:
- * only those the script shows are used up, by address if they left the list.
+ * not. An item that joined the list after the script was written is used up only if the
+ * script shows it. When the list was prepared again since, only the items the script shows
+ * are used up, by address if they left the list.
  */
 function usedItems(
   p: { itemsFile: string; scriptFile: string },
   script: VideoScriptInput,
 ): Pick<RssItem, 'id'>[] {
   const shown = script.segments.flatMap((seg) => (seg.url ? [seg.url] : []));
-  let items: RssItem[] = [];
+  let items: PreparedItem[] = [];
   let preparedAgain = true;
   try {
-    const list: unknown = JSON.parse(fs.readFileSync(p.itemsFile, 'utf8'));
-    if (!Array.isArray(list)) throw new Error('not a list');
-    items = list as RssItem[];
+    items = readItems(p.itemsFile);
     preparedAgain = fs.statSync(p.itemsFile).mtimeMs > fs.statSync(p.scriptFile).mtimeMs;
   } catch {
     log.warn(`Items cache unreadable (${p.itemsFile}): only the items shown are marked as seen.`);
   }
   const listed = new Set(items.map((item) => item.url));
-  if (!preparedAgain && shown.every((url) => listed.has(url))) return items;
+  if (!preparedAgain && shown.every((url) => listed.has(url))) {
+    return items.filter((item) => !item.afterScript || shown.includes(item.url));
+  }
   return [
     ...items.filter((item) => shown.includes(item.url)),
     ...shown.filter((url) => !listed.has(url)).map((id) => ({ id })),
