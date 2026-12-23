@@ -125,14 +125,29 @@ async function fetchFeed(feedUrl: string, cfg: GlobalConfig): Promise<RssItem[]>
   }
 }
 
-/** Address of a feed without what can be a secret: user, password and query. */
-function publicAddress(feedUrl: string): string {
+/** Site of a feed: the rest of a private address (user, path, query) can hold its key. */
+function hostOf(address: string): string {
   try {
-    const { host, pathname } = new URL(feedUrl);
-    return host + pathname;
+    return new URL(address).host;
   } catch {
     return 'unreadable address';
   }
+}
+
+/** Why a feed failed, without its address or any other: only the sites are named. */
+function publicReason(reason: unknown, feedUrl: string): string {
+  let text = String(reason).replaceAll(feedUrl, hostOf(feedUrl));
+  text = text.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s"'<>]+/gi, hostOf);
+  try {
+    // The server can quote what it was asked for, without the site.
+    const { pathname, search } = new URL(feedUrl);
+    for (const part of [pathname, search]) {
+      if (part.length > 1) text = text.replaceAll(part, '…');
+    }
+  } catch {
+    /* no parts to remove. */
+  }
+  return text;
 }
 
 /**
@@ -155,10 +170,10 @@ export async function fetchFeeds(
   settled.forEach((outcome, index) => {
     const feedUrl = feeds[index] ?? '<unknown>';
     if (outcome.status === 'rejected') {
-      // A private feed often holds its key in its address: the log never shows it.
-      const address = publicAddress(feedUrl);
-      const reason = String(outcome.reason).replaceAll(feedUrl, address);
-      logger.warn(`Feed ${index + 1} ignored (${address}): ${reason}`);
+      // A private feed often holds its key in its address: its place in the configuration names it.
+      logger.warn(
+        `Feed ${index + 1} of the configuration ignored (${hostOf(feedUrl)}): ${publicReason(outcome.reason, feedUrl)}`,
+      );
       onFailure();
       return;
     }

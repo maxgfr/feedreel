@@ -144,13 +144,19 @@ describe('fetchFeeds', () => {
 
   it('never logs the key held by the address of a private feed', async () => {
     const key = 'abc' + '123';
-    const feed = `https://user:${key}@feed.test/rss?key=${key}`;
-    vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error(`cannot read ${feed}`))));
+    const feed = `https://user:${key}@feed.test/rss/${key}/feed.xml?key=${key}`;
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-
-    await fetchFeeds([feed], cfg);
+    for (const reason of [
+      `cannot read ${feed}`,
+      `redirected to https://cdn.test/${key}`,
+      `no page at /rss/${key}/feed.xml?key=${key}`,
+    ]) {
+      vi.stubGlobal('fetch', vi.fn((url: string) => Promise.reject(new Error(url === feed ? reason : 'offline'))));
+      await fetchFeeds(['https://open.test/rss', feed], cfg);
+    }
     const logged = warn.mock.calls.flat().join('\n');
-    expect(logged).toContain('feed.test/rss');
+    expect(logged).toContain('Feed 2 of the configuration ignored (feed.test)');
+    expect(logged).toContain('cdn.test');
     expect(logged).not.toContain(key);
   });
 

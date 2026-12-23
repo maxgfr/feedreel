@@ -48,6 +48,19 @@ describe('configuration', () => {
     expect(() => loadAppConfig()).toThrow(file);
   });
 
+  it('does not quote the address of a feed when the YAML is wrong', () => {
+    const key = 'abc' + '123';
+    use(`feeds:\n  - "https://feed.test/${key}/rss\n`);
+    let message = '';
+    try {
+      loadAppConfig();
+    } catch (e) {
+      message = String(e);
+    }
+    expect(message).toMatch(/line \d+/);
+    expect(message).not.toContain(key);
+  });
+
   it.each(['0', '-30', '30fps', '29.97'])('refuses %s frames per second', (fps) => {
     vi.stubEnv('FEEDREEL_CONFIG', path.join(PROJECT_ROOT, 'config', 'feedreel.example.yaml'));
     vi.stubEnv('FEEDREEL_FPS', fps);

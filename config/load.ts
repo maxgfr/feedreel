@@ -38,7 +38,8 @@ export function loadAppConfig(): AppConfig {
     const reason =
       e instanceof ZodError
         ? e.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`).join(' ; ')
-        : String(e);
+        : // The next lines quote the file, which can hold the address of a private feed.
+          String(e).split('\n')[0]!.replace(/:$/, '');
     throw new Error(`Configuration not valid: ${file}\n${reason}`);
   }
   return cached;
