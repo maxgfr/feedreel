@@ -16,8 +16,10 @@ function resolveFromRoot(p: string): string {
 function envInt(name: string, fallback: number): number {
   const v = process.env[name];
   if (v === undefined || v === '') return fallback;
-  const n = Number.parseInt(v, 10);
-  return Number.isFinite(n) ? n : fallback;
+  if (!/^\d+$/.test(v) || Number(v) === 0) {
+    throw new Error(`${name} must be a whole number above 0, not "${v}".`);
+  }
+  return Number(v);
 }
 
 /**

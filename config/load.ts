@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseYaml } from 'yaml';
+import { ZodError } from 'zod';
 import type { AppConfig } from '../src/types';
 import { validateAppConfig } from './schema';
 
@@ -31,7 +32,15 @@ export function loadAppConfig(): AppConfig {
       `Configuration not found: ${file}. Copy config/feedreel.example.yaml to config/feedreel.yaml or set FEEDREEL_CONFIG.`,
     );
   }
-  cached = validateAppConfig(parseYaml(raw));
+  try {
+    cached = validateAppConfig(parseYaml(raw));
+  } catch (e) {
+    const reason =
+      e instanceof ZodError
+        ? e.issues.map((i) => `${i.path.join('.') || 'file'}: ${i.message}`).join(' ; ')
+        : String(e);
+    throw new Error(`Configuration not valid: ${file}\n${reason}`);
+  }
   return cached;
 }
 
