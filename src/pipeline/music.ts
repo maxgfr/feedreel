@@ -42,6 +42,15 @@ export function pickTrack(dir: string, seed: string): string | null {
   return path.join(dir, files[h % files.length]!);
 }
 
+/** ffmpeg filters of the track: volume, and a fade at both ends unless it is set to 0. */
+export function musicFilters(totalSec: number, fadeSec: number, volume = 1): string {
+  const fade = Math.max(0, Math.min(fadeSec, totalSec / 2));
+  // ffmpeg reads a duration of 0 as "not given" and fades for a second.
+  if (fade === 0) return `volume=${volume}`;
+  const fadeOutStart = (totalSec - fade).toFixed(3);
+  return `volume=${volume},afade=t=in:st=0:d=${fade},afade=t=out:st=${fadeOutStart}:d=${fade}`;
+}
+
 /**
  * Fits a track to `totalSec`: loops if too short, trims if too long,
  * and applies a fade in/out. Writes a WAV to `outFile`.
@@ -54,9 +63,6 @@ export async function fitMusic(
   volume = 1,
 ): Promise<void> {
   ensureDir(path.dirname(outFile));
-  const fade = Math.max(0, Math.min(fadeSec, totalSec / 2));
-  const fadeOutStart = Math.max(0, totalSec - fade).toFixed(3);
-  const filters = `volume=${volume},afade=t=in:st=0:d=${fade},afade=t=out:st=${fadeOutStart}:d=${fade}`;
   await execOrThrow('ffmpeg', [
     '-y',
     '-stream_loop',
@@ -67,7 +73,7 @@ export async function fitMusic(
     '-t',
     totalSec.toFixed(3), // …then trim to the total duration
     '-af',
-    filters,
+    musicFilters(totalSec, fadeSec, volume),
     '-ar',
     '44100',
     '-ac',
@@ -104,6 +110,7 @@ export async function assembleMusicVideo(args: {
 
   // Background track: configured fixed track if present, otherwise pick from the dir.
   const fixed = cfg.music.track;
+  if (fixed && !fs.existsSync(fixed)) logger.warn(`track not found: ${fixed}. Another one is used.`);
   const track = fixed && fs.existsSync(fixed) ? fixed : pickTrack(cfg.music.dir, date);
   let audioFile = '';
   if (track) {
@@ -112,7 +119,7 @@ export async function assembleMusicVideo(args: {
     logger.info(`track "${path.basename(track)}" fitted to ${totalSec.toFixed(1)}s`);
   } else {
     logger.warn(
-      `no track in ${cfg.music.dir}: the video will have no music. Run the setup or drop an audio file.`,
+      `no track in ${cfg.music.dir}: the video will have no music. Run "pnpm run setup" or drop an audio file.`,
     );
   }
 

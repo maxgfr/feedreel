@@ -28,7 +28,9 @@ async function download(url, dest) {
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length < 10_000) throw new Error(`file too small (${buf.length} bytes), likely an error`);
-  fs.writeFileSync(dest, buf);
+  // Whole or not at all: a file already there is never downloaded again.
+  fs.writeFileSync(`${dest}.download`, buf);
+  fs.renameSync(`${dest}.download`, dest);
   return buf.length;
 }
 
