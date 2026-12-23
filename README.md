@@ -95,7 +95,8 @@ pnpm feedreel render
 
 Deduplication is persisted in SQLite (`feedreel.db`): items are marked seen only
 after a successful `render`, so a second run on the same day won't repeat the same
-news, while re-running `prepare` before rendering is safe.
+news, while re-running `prepare` before rendering is safe. An article is recognized by the id its
+feed gives it and by its address, unless three items or more of the feeds share that address.
 
 A video and its caption appear in `output/` together, once both are finished; until then they are
 in a hidden folder there, one per render. Rendering the same day again keeps the pair it replaces

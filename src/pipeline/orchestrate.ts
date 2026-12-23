@@ -12,7 +12,7 @@ import { loadConfig, paths } from '../../config/index';
 import { assertDate, exclusively, makeWorkDir, replaceTogether, today, writeFileWhole } from '../util';
 import { log } from '../log';
 import { fetchFeeds } from './fetchRss';
-import { openDb, selectNewItems, markSeen, closeDb } from './dedup';
+import { openDb, selectNewItems, markSeen, closeDb, type SeenItem } from './dedup';
 import { withoutKeys } from './links';
 import { loadScript, buildCaption } from './script';
 import { assembleMusicVideo } from './music';
@@ -174,7 +174,7 @@ export async function render(args: { date?: string } = {}): Promise<RenderResult
 function usedItems(
   p: { itemsFile: string; scriptFile: string },
   script: VideoScriptInput,
-): Pick<RssItem, 'id'>[] {
+): SeenItem[] {
   const shown = script.segments.flatMap((seg) => (seg.url ? [seg.url] : []));
   let items: PreparedItem[] = [];
   let preparedAgain = true;

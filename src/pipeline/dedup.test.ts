@@ -101,6 +101,35 @@ describe('dedup', () => {
     expect(selectNewItems(db, [a, b], MAX_ITEMS).map((i) => i.id)).toEqual(['b']);
   });
 
+  it('discards an article seen before that comes back with another id', () => {
+    const a = item('a', '2026-06-01T08:00:00.000Z');
+    expect(selectNewItems(db, [a], MAX_ITEMS).map((i) => i.id)).toEqual(['a']);
+    const again = { ...a, id: 'a-again', publishedAt: '2026-06-04T08:00:00.000Z' };
+    expect(selectNewItems(db, [again, item('b', '2026-06-03T08:00:00.000Z')], MAX_ITEMS).map((i) => i.id)).toEqual([
+      'b',
+    ]);
+  });
+
+  it('offers once, as its freshest version, an article that two feeds give with two ids', () => {
+    const a = item('a', '2026-06-02T08:00:00.000Z');
+    const copy = { ...a, id: 'a-copy', publishedAt: '2026-06-03T08:00:00.000Z' };
+    const b = item('b', '2026-06-01T08:00:00.000Z');
+    expect(selectNewItems(db, [a, copy, b], MAX_ITEMS).map((i) => i.id)).toEqual(['a-copy', 'b']);
+  });
+
+  it('still offers the news of a feed whose items all link to the same page', () => {
+    const entry = (id: string, day: number) => ({ ...item(id, `2026-06-0${day}T08:00:00.000Z`), url: 'https://example.com/' });
+    const old = [entry('a', 1), entry('b', 2), entry('c', 3)];
+    expect(selectNewItems(db, old, 10).map((i) => i.id)).toEqual(['c', 'b', 'a']);
+    expect(selectNewItems(db, [entry('d', 4), ...old], 10).map((i) => i.id)).toEqual(['d']);
+  });
+
+  it('still knows the items of a database that only holds ids', () => {
+    const [a, b] = [item('a', '2026-06-01T08:00:00.000Z'), item('b', '2026-06-03T08:00:00.000Z')];
+    markSeen(db, [{ id: a.id }]);
+    expect(selectNewItems(db, [a, b], MAX_ITEMS).map((i) => i.id)).toEqual(['b']);
+  });
+
   it('marks nothing when opts.mark = false', () => {
     const items: RssItem[] = [
       item('a', '2026-06-01T08:00:00.000Z'),
