@@ -142,6 +142,30 @@ describe('fetchFeeds', () => {
     expect(items).toEqual([]);
   });
 
+  describe('reads a feed in the encoding it says', () => {
+    const feed = (declaration: string) =>
+      `${declaration}<rss version="2.0"><channel><title>F</title><item><guid>1</guid><title>Café</title></item></channel></rss>`;
+    const latin1 = (declaration: string) => Buffer.from(feed(declaration), 'latin1');
+    const utf16le = Buffer.from(`\ufeff${feed('<?xml version="1.0" encoding="utf-16"?>')}`, 'utf16le');
+
+    it.each<[string, Buffer, string]>([
+      ['its XML declaration', latin1('<?xml version="1.0" encoding="ISO-8859-1"?>'), 'application/rss+xml'],
+      ['the charset of HTTP', latin1('<?xml version="1.0"?>'), 'text/xml; charset="iso-8859-1"'],
+      ['the charset of HTTP before the declaration', Buffer.from(feed('<?xml version="1.0" encoding="ISO-8859-1"?>')), 'text/xml; charset=utf-8'],
+      ['a UTF-16 mark, little endian', utf16le, 'application/rss+xml'],
+      ['a UTF-16 mark, big endian', Buffer.from(utf16le).swap16(), 'application/rss+xml'],
+      ['a UTF-8 mark before all the rest', Buffer.from(`\ufeff${feed('<?xml version="1.0" encoding="ISO-8859-1"?>')}`), 'text/xml; charset=iso-8859-1'],
+      ['the declaration when HTTP gives an unknown label', latin1('<?xml version="1.0" encoding="ISO-8859-1"?>'), 'text/xml; charset=nonsense'],
+      ['UTF-8 with an unknown label', Buffer.from(feed('<?xml version="1.0" encoding="nonsense"?>')), 'application/rss+xml'],
+      ['UTF-8 with a declaration of UTF-16 that is wrong', Buffer.from(feed('<?xml version="1.0" encoding="utf-16"?>')), 'application/rss+xml'],
+      ['UTF-8 when nothing says it', Buffer.from(feed('')), 'application/rss+xml'],
+    ])('%s', async (_name, bytes, type) => {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(new Uint8Array(bytes), { headers: { 'content-type': type } })));
+      const items = await fetchFeeds(['https://feed.test/rss'], cfg);
+      expect(items.map((i) => i.title)).toEqual(['Café']);
+    });
+  });
+
   it('never logs the key held by the address of a private feed', async () => {
     const key = 'abc' + '123';
     const feed = `https://user:${key}@feed.test/rss/${key}/feed.xml?key=${key}`;

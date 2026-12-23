@@ -103,6 +103,38 @@ function extractItems(parsed: unknown): RawFeedItem[] {
   return [];
 }
 
+/** Decoder for an encoding by its label, or `undefined` if the label is unknown. */
+function decoderOf(label: string | undefined): TextDecoder | undefined {
+  try {
+    return label ? new TextDecoder(label) : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Text of an XML document, in the encoding it says: byte order mark, then HTTP charset, then
+ * XML declaration. UTF-8 when nothing says it, or with a label that is not known.
+ */
+function decodeXml(bytes: Uint8Array, contentType: string): string {
+  const [first, second, third] = bytes;
+  let mark: string | undefined;
+  if (first === 0xef && second === 0xbb && third === 0xbf) mark = 'utf-8';
+  if (first === 0xfe && second === 0xff) mark = 'utf-16be';
+  if (first === 0xff && second === 0xfe) mark = 'utf-16le';
+
+  const charset = /;\s*charset\s*=\s*["']?([^\s;"']+)/i.exec(contentType)?.[1];
+
+  // The declaration only holds ASCII characters: any encoding that extends ASCII reads it.
+  const start = new TextDecoder('latin1').decode(bytes.subarray(0, 256));
+  const declared = /^\s*<\?xml\s[^>]*?\sencoding\s*=\s*["']([^"']+)["']/i.exec(start)?.[1];
+  // Read as ASCII, so not UTF-16, whatever it says.
+  const fromDeclaration = decoderOf(declared?.replace(/^(?:utf-?16|ucs-?2|unicode).*$/i, 'utf-8'));
+
+  const decoder = decoderOf(mark) ?? decoderOf(charset) ?? fromDeclaration ?? new TextDecoder();
+  return decoder.decode(bytes);
+}
+
 /**
  * Downloads a feed (fetch bounded by AbortController + `cfg.feedTimeoutMs`),
  * parses it via rss-parser, and returns its normalized items.
@@ -117,7 +149,8 @@ async function fetchFeed(feedUrl: string, cfg: GlobalConfig): Promise<RssItem[]>
     if (!response.ok) {
       throw new Error(`HTTP ${response.status} ${response.statusText}`);
     }
-    const xml = await response.text();
+    const bytes = new Uint8Array(await response.arrayBuffer());
+    const xml = decodeXml(bytes, response.headers.get('content-type') ?? '');
     const parsed = await new Parser().parseString(xml);
     return normalizeRssItems(parsed);
   } finally {
