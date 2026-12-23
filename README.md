@@ -46,7 +46,7 @@ The closing "subscribe" scene is appended automatically — you don't write it.
 ## Installation
 
 ```bash
-pnpm setup
+pnpm run setup   # with "run": "pnpm setup" alone installs pnpm itself
 ```
 
 `scripts/setup.sh` is **idempotent**: it checks Node >= 20, installs dependencies,
@@ -70,6 +70,8 @@ identity (`label`, `emoji`, `accentColor`, `maxItems`, `subscribeText`), the
 
 Keep alternate feed sets in their own gitignored files and switch with
 `FEEDREEL_CONFIG`, e.g. `FEEDREEL_CONFIG=config/feedreel.tech.yaml pnpm feedreel prepare`.
+Files are named after the day only: to make two videos on the same day, also give each set
+its own `FEEDREEL_CACHE_DIR` and `FEEDREEL_OUTPUT_DIR`.
 
 ## Usage
 
@@ -93,6 +95,9 @@ pnpm feedreel render
 Deduplication is persisted in SQLite (`feedreel.db`): items are marked seen only
 after a successful `render`, so a second run on the same day won't repeat the same
 news, while re-running `prepare` before rendering is safe.
+
+A video appears in `output/` only once it is finished. Rendering the same day again keeps the
+video and caption it replaces as `output/<date>.previous.mp4` and `output/<date>.previous.txt`.
 
 ## Configuration (environment variables)
 
