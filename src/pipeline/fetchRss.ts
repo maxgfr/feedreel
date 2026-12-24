@@ -9,6 +9,7 @@
  *    A failing feed is silently ignored (warn log, we keep going).
  */
 
+import { isUtf8 } from 'node:buffer';
 import Parser from 'rss-parser';
 import type { GlobalConfig, RssItem } from '../types';
 import { domainOf, stripHtml, truncate } from '../util';
@@ -114,7 +115,9 @@ function decoderOf(label: string | undefined): TextDecoder | undefined {
 
 /**
  * Text of an XML document, in the encoding it says: byte order mark, then HTTP charset, then
- * XML declaration. UTF-8 when nothing says it, or with a label that is not known.
+ * XML declaration. UTF-8 when nothing says it, or with a label that is not known. A text that is
+ * UTF-8 and declares it is read so even if HTTP says otherwise: many servers send one charset
+ * for all their files.
  */
 function decodeXml(bytes: Uint8Array, contentType: string): string {
   const [first, second, third] = bytes;
@@ -131,7 +134,9 @@ function decodeXml(bytes: Uint8Array, contentType: string): string {
   // Read as ASCII, so not UTF-16, whatever it says.
   const fromDeclaration = decoderOf(declared?.replace(/^(?:utf-?16|ucs-?2|unicode).*$/i, 'utf-8'));
 
-  const decoder = decoderOf(mark) ?? decoderOf(charset) ?? fromDeclaration ?? new TextDecoder();
+  const provenUtf8 = fromDeclaration?.encoding === 'utf-8' && isUtf8(bytes) ? fromDeclaration : undefined;
+
+  const decoder = decoderOf(mark) ?? provenUtf8 ?? decoderOf(charset) ?? fromDeclaration ?? new TextDecoder();
   return decoder.decode(bytes);
 }
 

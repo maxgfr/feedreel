@@ -152,6 +152,8 @@ describe('fetchFeeds', () => {
       ['its XML declaration', latin1('<?xml version="1.0" encoding="ISO-8859-1"?>'), 'application/rss+xml'],
       ['the charset of HTTP', latin1('<?xml version="1.0"?>'), 'text/xml; charset="iso-8859-1"'],
       ['the charset of HTTP before the declaration', Buffer.from(feed('<?xml version="1.0" encoding="ISO-8859-1"?>')), 'text/xml; charset=utf-8'],
+      ['the declaration of UTF-8 when the text is UTF-8, whatever HTTP says', Buffer.from(feed('<?xml version="1.0" encoding="UTF-8"?>')), 'text/xml; charset=iso-8859-1'],
+      ['the charset of HTTP when the declaration of UTF-8 is wrong', latin1('<?xml version="1.0" encoding="UTF-8"?>'), 'text/xml; charset=iso-8859-1'],
       ['a UTF-16 mark, little endian', utf16le, 'application/rss+xml'],
       ['a UTF-16 mark, big endian', Buffer.from(utf16le).swap16(), 'application/rss+xml'],
       ['a UTF-8 mark before all the rest', Buffer.from(`\ufeff${feed('<?xml version="1.0" encoding="ISO-8859-1"?>')}`), 'text/xml; charset=iso-8859-1'],
