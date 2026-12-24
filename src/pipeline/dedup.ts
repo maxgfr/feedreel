@@ -28,18 +28,31 @@ export function openDb(cfg: GlobalConfig): Database.Database {
 /** From this number of items on, an address is a page they share (a home page, a changelog). */
 const SHARED_BY = 3;
 
+/** Whether two items of one address are the same article: a feed can add the name of its site. */
+function sameTitle(a: string, b: string): boolean {
+  const [short, long] = [a, b]
+    .map((title) => title.toLowerCase().replace(/\s+/g, ' ').trim())
+    .sort((x, y) => x.length - y.length) as [string, string];
+  return short === '' || (long.startsWith(short) && /^(?:$| ?[|·:–—]| - )/.test(long.slice(short.length)));
+}
+
 /** Addresses that say nothing about which story an item is. */
 function sharedAddresses(items: RssItem[]): Set<string> {
-  const uses = new Map<string, number>();
-  for (const { url } of items) uses.set(url, (uses.get(url) ?? 0) + 1);
-  return new Set([...uses].flatMap(([url, count]) => (count >= SHARED_BY ? [url] : [])));
+  const uses = new Map<string, RssItem[]>();
+  for (const item of items) uses.set(item.url, [...(uses.get(item.url) ?? []), item]);
+  return new Set(
+    [...uses].flatMap(([url, [first, ...others]]) =>
+      others.length + 1 >= SHARED_BY || others.some((other) => !sameTitle(first!.title, other.title)) ? [url] : [],
+    ),
+  );
 }
 
 /**
  * Selects the items never seen before.
  *
  * - Discards the items whose id, or address, is already present in the database: the same
- *   article can come back with another id. An address that several items share does not count.
+ *   article can come back with another id. An address that several items share does not count:
+ *   three of them, or two that do not have the same title.
  * - Sorts by `publishedAt` DESCENDING (freshest first), and keeps one item per address.
  * - Truncates to `maxItems`.
  * - If `opts.mark !== false`, marks the kept ids (`INSERT OR IGNORE`).

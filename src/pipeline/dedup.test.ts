@@ -124,6 +124,23 @@ describe('dedup', () => {
     expect(selectNewItems(db, [entry('d', 4), ...old], 10).map((i) => i.id)).toEqual(['d']);
   });
 
+  it('offers two news items that link to the same page but do not have the same title', () => {
+    const entry = (id: string, title: string, day: number) => ({
+      ...item(id, `2026-06-0${day}T08:00:00.000Z`),
+      title,
+      url: 'https://example.com/changelog',
+    });
+    const [one, two] = [entry('1', 'Version 1.0', 1), entry('2', 'Version 1.1', 2)];
+    expect(selectNewItems(db, [one, two], 10).map((i) => i.id)).toEqual(['2', '1']);
+    expect(selectNewItems(db, [two, entry('3', 'Version 1.2', 3)], 10).map((i) => i.id)).toEqual(['3']);
+  });
+
+  it('takes a title that only adds the name of the site for the same article', () => {
+    const a = item('a', '2026-06-02T08:00:00.000Z');
+    const copy = { ...a, id: 'a-copy', title: 'title  a | Example', publishedAt: '2026-06-03T08:00:00.000Z' };
+    expect(selectNewItems(db, [a, copy], MAX_ITEMS).map((i) => i.id)).toEqual(['a-copy']);
+  });
+
   it('still knows the items of a database that only holds ids', () => {
     const [a, b] = [item('a', '2026-06-01T08:00:00.000Z'), item('b', '2026-06-03T08:00:00.000Z')];
     markSeen(db, [{ id: a.id }]);
