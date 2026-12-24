@@ -40,19 +40,22 @@ async function download(url, dest) {
 async function main() {
   fs.mkdirSync(MUSIC_DIR, { recursive: true });
 
-  // License note next to the tracks.
-  fs.writeFileSync(
-    path.join(MUSIC_DIR, 'LICENSE.txt'),
-    [
-      'Music tracks — CC0 1.0 license (public domain, no attribution required).',
-      'Source: https://github.com/SoundSafari/CC0-1.0-Music',
-      '',
-      'You may freely replace/add your own tracks (.mp3, .wav, .m4a, .ogg)',
-      'in this folder; the pipeline picks one per video.',
-      '',
-    ].join('\n'),
-    'utf8',
-  );
+  // License note next to the tracks, unless there is one: it can hold the credits of added tracks.
+  const note = path.join(MUSIC_DIR, 'LICENSE.txt');
+  if (!fs.existsSync(note)) {
+    fs.writeFileSync(
+      note,
+      [
+        'Music tracks — CC0 1.0 license (public domain, no attribution required).',
+        'Source: https://github.com/SoundSafari/CC0-1.0-Music',
+        '',
+        'You may freely replace/add your own tracks (.mp3, .wav, .m4a, .ogg)',
+        'in this folder; the pipeline picks one per video.',
+        '',
+      ].join('\n'),
+      'utf8',
+    );
+  }
 
   let ok = 0;
   for (const t of TRACKS) {

@@ -54,6 +54,13 @@ describe('vendor-music', () => {
   it('does not count a track it could not download again as ready', () => {
     expect(vendor(`new Response('', { status: 503 })`)).toContain('3/4');
   });
+
+  it('keeps the credits a person wrote in the note next to the tracks', () => {
+    const note = path.join(dir, 'assets', 'music', 'LICENSE.txt');
+    fs.writeFileSync(note, 'my-track.mp3: CC BY, by Someone');
+    vendor(`new Response('', { status: 503 })`);
+    expect(fs.readFileSync(note, 'utf8')).toBe('my-track.mp3: CC BY, by Someone');
+  });
 });
 
 describe('musicFilters', () => {
