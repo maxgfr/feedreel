@@ -50,9 +50,10 @@ let dir: string;
 const file = (...parts: string[]) => path.join(dir, ...parts);
 const read = (...parts: string[]) => fs.readFileSync(file(...parts), 'utf8');
 
+/** `page:title` for an item that links to a page it shares with others. */
 function publish(...names: string[]) {
   const items = names
-    .map((n) => `<item><guid>id-${n}</guid><link>https://site.test/${n}</link><title>${n}</title></item>`)
+    .map((n) => `<item><guid>id-${n}</guid><link>https://site.test/${n.replace(/:.*/, '')}</link><title>${n}</title></item>`)
     .join('');
   const xml = `<?xml version="1.0"?><rss version="2.0"><channel><title>Feed</title>${items}</channel></rss>`;
   vi.stubGlobal('fetch', vi.fn(async () => new Response(xml)));
@@ -231,6 +232,17 @@ describe('prepare', () => {
     await render({ date: DATE });
     await prepare({ date: DATE });
     expect(prepared()).toEqual(['b', 'c']);
+  });
+
+  it('offers what arrived after the script was written, even on the page of an item it shows', async () => {
+    publish('news:one');
+    await prepare({ date: DATE });
+    writeScript(['news']);
+    publish('news:one', 'news:two', 'news:three');
+    await prepare({ date: DATE });
+    await render({ date: DATE });
+    await prepare({ date: DATE });
+    expect(prepared()).toEqual(['news:three', 'news:two']);
   });
 
   it('does not repeat an item shown after it left the prepared list', async () => {

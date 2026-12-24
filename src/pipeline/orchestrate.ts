@@ -185,11 +185,14 @@ function usedItems(
     log.warn(`Items cache unreadable (${p.itemsFile}): only the items shown are marked as seen.`);
   }
   const listed = new Set(items.map((item) => item.url));
+  // The script gives addresses: on a page that several items share, it shows those it was written from.
+  const known = new Set(items.flatMap((item) => (item.afterScript ? [] : [item.url])));
+  const isShown = (item: PreparedItem) => shown.includes(item.url) && !(item.afterScript && known.has(item.url));
   if (!preparedAgain && shown.every((url) => listed.has(url))) {
-    return items.filter((item) => !item.afterScript || shown.includes(item.url));
+    return items.filter((item) => !item.afterScript || isShown(item));
   }
   return [
-    ...items.filter((item) => shown.includes(item.url)),
+    ...items.filter(isShown),
     ...shown.filter((url) => !listed.has(url)).map((id) => ({ id })),
   ];
 }
