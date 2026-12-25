@@ -152,6 +152,8 @@ feedreel/
 
 ## Licenses
 
+FeedReel's own code is under the [MIT license](LICENSE). What it uses:
+
 | Component | License |
 |---|---|
 | TypeScript, Node, `tsx`, `vitest`, `rss-parser`, `better-sqlite3`, `zod`, `commander` | MIT |
